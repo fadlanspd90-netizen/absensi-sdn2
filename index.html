@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi Guru SDN 2 Tanjung Gadang</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full glass rounded-3xl shadow-2xl overflow-hidden border border-white">
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <div class="w-20 h-20 bg-white rounded-full mx-auto mb-3 flex items-center justify-center shadow-lg">
+                <span class="text-blue-600 text-3xl font-bold">SD</span>
+            </div>
+            <h1 class="text-xl font-bold">SDN 2 Tanjung Gadang</h1>
+            <p class="text-blue-100 text-sm">Sistem Absensi Kehadiran Guru</p>
+        </div>
+
+        <!-- Clock Display -->
+        <div class="p-6 text-center">
+            <div id="clock" class="text-4xl font-mono font-bold text-slate-800 mb-1">00:00:00</div>
+            <div id="date" class="text-slate-500 text-sm mb-6">Memuat tanggal...</div>
+
+            <div class="space-y-4">
+                <!-- Input Nama -->
+                <div class="text-left">
+                    <label class="block text-sm font-semibold text-slate-700 mb-1 ml-1">Nama Lengkap</label>
+                    <input type="text" id="teacherName" placeholder="Masukkan nama Anda" 
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="handleAttendance('Masuk')" id="btnIn"
+                        class="bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-green-200 active:scale-95 transition-all flex flex-col items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        Absen Masuk
+                    </button>
+                    <button onclick="handleAttendance('Pulang')" id="btnOut"
+                        class="bg-red-500 hover:bg-red-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-red-200 active:scale-95 transition-all flex flex-col items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        Absen Pulang
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusBox" class="hidden mx-6 mb-6 p-4 rounded-xl text-center text-sm font-medium"></div>
+
+        <div class="bg-slate-50 p-4 text-center border-t border-slate-100">
+            <p class="text-slate-400 text-xs uppercase tracking-widest font-semibold">Tanjung Gadang © 2024</p>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi -->
+    <div id="modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-xs text-center">
+            <div id="modalIcon" class="mx-auto w-12 h-12 flex items-center justify-center rounded-full mb-4"></div>
+            <h3 id="modalTitle" class="text-lg font-bold mb-2"></h3>
+            <p id="modalMsg" class="text-slate-600 text-sm mb-6"></p>
+            <button onclick="closeModal()" class="w-full bg-slate-800 text-white py-2 rounded-lg font-semibold">Tutup</button>
+        </div>
+    </div>
+
+    <script>
+        // GANTI INI DENGAN URL GOOGLE APPS SCRIPT ANDA
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwpWfUJZwlT1W4u8FtKmB_Z7HB_AIGc42-EJNCbE57LtjG2DVxNOoYBlzdh9ITnXrOt/exec";
+
+        // Update Jam
+        function updateTime() {
+            const now = new Date();
+            const optionsDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('clock').textContent = now.toLocaleTimeString('id-ID');
+            document.getElementById('date').textContent = now.toLocaleDateString('id-ID', optionsDate);
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        async function handleAttendance(type) {
+            const name = document.getElementById('teacherName').value.trim();
+            const statusBox = document.getElementById('statusBox');
+            
+            if (!name) {
+                showModal('Peringatan', 'Silakan masukkan nama Anda terlebih dahulu.', 'warning');
+                return;
+            }
+
+            if (!WEB_APP_URL) {
+                showModal('Konfigurasi', 'URL Spreadsheet belum disetel. Hubungi Admin.', 'error');
+                return;
+            }
+
+            // Loading state
+            setLoading(true);
+
+            const data = {
+                nama: name,
+                tipe: type,
+                waktu: new Date().toLocaleString('id-ID'),
+                timestamp: new Date().toISOString()
+            };
+
+            try {
+                // Gunakan mode no-cors jika mengalami kendala CORS, 
+                // tapi sebaiknya Google Script menangani OPTIONS request.
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Untuk kemudahan dengan Google Apps Script
+                    cache: 'no-cache',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                // Karena no-cors tidak mengembalikan status, kita anggap sukses jika tidak ada error
+                showModal('Berhasil!', `Absensi ${type} atas nama ${name} telah direkam.`, 'success');
+                document.getElementById('teacherName').value = '';
+            } catch (error) {
+                console.error('Error:', error);
+                showModal('Error', 'Terjadi kesalahan saat mengirim data. Coba lagi.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            const btns = ['btnIn', 'btnOut'];
+            btns.forEach(id => {
+                document.getElementById(id).disabled = isLoading;
+                document.getElementById(id).style.opacity = isLoading ? '0.5' : '1';
+            });
+        }
+
+        function showModal(title, msg, type) {
+            const modal = document.getElementById('modal');
+            const mTitle = document.getElementById('modalTitle');
+            const mMsg = document.getElementById('modalMsg');
+            const mIcon = document.getElementById('modalIcon');
+
+            mTitle.innerText = title;
+            mMsg.innerText = msg;
+            
+            if(type === 'success') {
+                mIcon.className = "mx-auto w-12 h-12 flex items-center justify-center rounded-full mb-4 bg-green-100 text-green-600";
+                mIcon.innerHTML = "✓";
+            } else if(type === 'error') {
+                mIcon.className = "mx-auto w-12 h-12 flex items-center justify-center rounded-full mb-4 bg-red-100 text-red-600";
+                mIcon.innerHTML = "✕";
+            } else {
+                mIcon.className = "mx-auto w-12 h-12 flex items-center justify-center rounded-full mb-4 bg-yellow-100 text-yellow-600";
+                mIcon.innerHTML = "!";
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    </script>
+</body>
+</html>
